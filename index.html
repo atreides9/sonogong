@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arden Kim</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; background: #08090f; overflow: hidden; cursor: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+const mouse = { x: 400, y: 300, active: false };
+const smooth = { x: 400, y: 300 };
+let isMoving = false;
+let moveTimer = null;
+
+window.addEventListener('mousemove', e => {
+  mouse.x = e.clientX; mouse.y = e.clientY; mouse.active = true;
+  isMoving = true;
+  clearTimeout(moveTimer);
+  moveTimer = setTimeout(() => { isMoving = false; }, 100);
+});
+
+// ── Words ──────────────────────────────────────────────────────────────────
+const WORDS = [
+  'design','system','build','ship','iterate','prototype','deploy','test',
+  'research','insight','interface','motion','type','grid','space','color',
+  'signal','noise','pattern','flow','loop','render','frame','layer',
+  'token','map','path','node','edge','curve','vector','pixel',
+  'user','touch','scroll','click','swipe','hover','focus','blur',
+  'data','metric','funnel','retain','engage','convert','launch','scale',
+  'claude','figma','vercel','github','notion','ga4','supabase','bun',
+  'arden','kim','petbulance','portfolio','case','study','output','result',
+  '디자인','시스템','빌드','출시','반복','프로토','배포','테스트',
+  '리서치','인사이트','인터페이스','모션','타입','그리드','공간','색상',
+];
+
+let cells = [];
+const CELL_W = 76, CELL_H = 19;
+
+function buildCells() {
+  cells = [];
+  const cols = Math.ceil(W / CELL_W) + 2;
+  const rows = Math.ceil(H / CELL_H) + 2;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      cells.push({
+        word: WORDS[Math.floor(Math.random() * WORDS.length)],
+        x: c * CELL_W, y: r * CELL_H + 10,
+        brightness: 0.15 + Math.random() * 0.3,
+        size: 10 + Math.floor(Math.random() * 4),
+        style: Math.random() > 0.78 ? 'italic ' : '',
+      });
+    }
+  }
+}
+
+// ── Pixel Art: Kid Goku on Nimbus ─────────────────────────────────────────
+// 16×20 grid, PIXEL=3 → 48×60px sprite
+// Colors
+const _ = null;
+const BK = '#111111'; // black outline
+const SK = '#f0c080'; // skin
+const SK2= '#d4a060'; // skin shadow
+const HR = '#1a1a1a'; // hair black
+const HR2= '#2a2020'; // hair hilight
+const BL = '#3a5ac8'; // gi blue
+const BL2= '#2a40a0'; // gi shadow
+const WH = '#e8e8e8'; // belt white
+const WH2= '#c0c0c0'; // belt shadow
+const RD = '#c82020'; // wristband red / staff red
+const RD2= '#901818'; // red shadow
+const BN = '#8b4513'; // staff brown
+const EW = '#f0f0f0'; // eye white
+const PK = '#f08878'; // mouth/blush
+
+// 손오공 프레임 — 근두운 위에서 한 손 이마에 대고 서치하는 포즈
+// FRAME_A: 오른손 이마에
+// FRAME_B: 왼손 살짝 다름 (floating bob)
+const GOKU_A = [
+//  0    1    2    3    4    5    6    7    8    9   10   11   12   13   14   15
+  [ _,   _,   HR,  HR,  HR,  HR,  HR,  HR,  HR,  HR,  _,   _,   _,   _,   _,   _ ], // 0
+  [ _,   HR,  HR,  HR2, HR2, HR,  HR,  HR,  HR2, HR,  HR,  _,   _,   _,   _,   _ ], // 1
+  [ HR,  HR,  HR2, SK,  SK,  HR,  HR,  HR,  SK,  HR2, HR,  HR,  _,   _,   _,   _ ], // 2 hair spikes
+  [ _,   HR,  SK,  SK,  SK,  SK,  SK,  SK,  SK,  SK,  HR,  _,   _,   _,   _,   _ ], // 3 face
+  [ _,   HR,  SK,  EW,  BK,  SK,  SK,  SK,  EW,  SK,  HR,  _,   RD,  RD,  _,   _ ], // 4 eyes + wristband R
+  [ _,   HR,  SK,  SK,  SK,  PK,  PK,  SK,  SK,  SK,  HR,  RD,  RD2, RD,  _,   _ ], // 5 mouth
+  [ _,   HR,  SK2, SK,  SK,  SK,  SK,  SK,  SK,  SK2, HR,  RD,  SK,  SK,  RD,  _ ], // 6 chin + R arm raised
+  [ _,   _,   BK,  BL,  BL,  BL,  BL,  BL,  BL,  BK,  SK,  SK,  SK,  SK,  RD,  _ ], // 7 shoulders
+  [ _,   BK,  BL,  BL2, BL,  BL,  BL,  BL2, BL,  BK,  SK,  SK,  SK2, RD2, _,   _ ], // 8 chest
+  [ _,   BK,  BL,  BL,  WH,  WH2, WH,  BL,  BL,  BK,  _,   _,   _,   _,   _,   _ ], // 9 belt line
+  [ _,   BK,  BL2, BL,  WH,  WH2, WH,  BL,  BL2, BK,  _,   _,   _,   _,   _,   _ ], // 10 belt
+  [ _,   _,   BK,  BL,  BL,  BL,  BL,  BL,  BK,  _,   _,   _,   _,   _,   _,   _ ], // 11 hips
+  [ _,   _,   BK,  BL,  BK,  _,   _,   BK,  BL,  BK,  _,   _,   _,   _,   _,   _ ], // 12 legs split
+  [ _,   _,   BL,  BL2, BK,  _,   _,   BK,  BL2, BL,  _,   _,   _,   _,   _,   _ ], // 13
+  [ _,   _,   BL,  BL,  BK,  _,   _,   BK,  BL,  BL,  _,   _,   _,   _,   _,   _ ], // 14
+  [ _,   _,   BK,  BK,  _,   _,   _,   _,   BK,  BK,  _,   _,   _,   _,   _,   _ ], // 15 feet
+  [ _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _ ], // 16
+];
+
+// FRAME_B — 살짝 bob up (y-1) 느낌, 오른손 위치 미세하게 다름
+const GOKU_B = [
+//  0    1    2    3    4    5    6    7    8    9   10   11   12   13   14   15
+  [ _,   _,   HR,  HR,  HR,  HR,  HR,  HR,  HR,  HR,  _,   _,   _,   _,   _,   _ ], // 0
+  [ _,   HR,  HR,  HR2, HR2, HR,  HR,  HR,  HR2, HR,  HR,  _,   _,   _,   _,   _ ], // 1
+  [ HR,  HR,  HR2, SK,  SK,  HR,  HR,  HR,  SK,  HR2, HR,  HR,  _,   _,   _,   _ ], // 2
+  [ _,   HR,  SK,  SK,  SK,  SK,  SK,  SK,  SK,  SK,  HR,  _,   _,   _,   _,   _ ], // 3
+  [ _,   HR,  SK,  EW,  BK,  SK,  SK,  SK,  EW,  SK,  HR,  _,   _,   RD,  RD,  _ ], // 4 arm slightly higher
+  [ _,   HR,  SK,  SK,  SK,  PK,  PK,  SK,  SK,  SK,  HR,  _,   RD,  RD2, RD,  _ ], // 5
+  [ _,   HR,  SK2, SK,  SK,  SK,  SK,  SK,  SK,  SK2, HR,  _,   RD,  SK,  RD,  _ ], // 6
+  [ _,   _,   BK,  BL,  BL,  BL,  BL,  BL,  BL,  BK,  SK,  SK,  SK,  RD,  _,   _ ], // 7
+  [ _,   BK,  BL,  BL2, BL,  BL,  BL,  BL2, BL,  BK,  SK2, SK,  RD2, _,   _,   _ ], // 8
+  [ _,   BK,  BL,  BL,  WH,  WH2, WH,  BL,  BL,  BK,  _,   _,   _,   _,   _,   _ ], // 9
+  [ _,   BK,  BL2, BL,  WH,  WH2, WH,  BL,  BL2, BK,  _,   _,   _,   _,   _,   _ ], // 10
+  [ _,   _,   BK,  BL,  BL,  BL,  BL,  BL,  BK,  _,   _,   _,   _,   _,   _,   _ ], // 11
+  [ _,   _,   BK,  BL,  BK,  _,   _,   BK,  BL,  BK,  _,   _,   _,   _,   _,   _ ], // 12
+  [ _,   _,   BL2, BL,  BK,  _,   _,   BK,  BL,  BL2, _,   _,   _,   _,   _,   _ ], // 13
+  [ _,   _,   BL,  BL,  BK,  _,   _,   BK,  BL,  BL,  _,   _,   _,   _,   _,   _ ], // 14
+  [ _,   _,   BK,  BK,  _,   _,   _,   _,   BK,  BK,  _,   _,   _,   _,   _,   _ ], // 15
+  [ _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _ ], // 16
+];
+
+// IDLE — 서있는 포즈, 양손 옆에
+const GOKU_IDLE = [
+  [ _,   _,   HR,  HR,  HR,  HR,  HR,  HR,  HR,  HR,  _,   _,   _,   _,   _,   _ ],
+  [ _,   HR,  HR,  HR2, HR2, HR,  HR,  HR,  HR2, HR,  HR,  _,   _,   _,   _,   _ ],
+  [ HR,  HR,  HR2, SK,  SK,  HR,  HR,  HR,  SK,  HR2, HR,  HR,  _,   _,   _,   _ ],
+  [ _,   HR,  SK,  SK,  SK,  SK,  SK,  SK,  SK,  SK,  HR,  _,   _,   _,   _,   _ ],
+  [ _,   HR,  SK,  EW,  BK,  SK,  SK,  SK,  EW,  SK,  HR,  _,   _,   _,   _,   _ ],
+  [ _,   HR,  SK,  SK,  SK,  PK,  PK,  SK,  SK,  SK,  HR,  _,   _,   _,   _,   _ ],
+  [ _,   HR,  SK2, SK,  SK,  SK,  SK,  SK,  SK,  SK2, HR,  _,   _,   _,   _,   _ ],
+  [ RD,  BK,  BL,  BL,  BL,  BL,  BL,  BL,  BL,  BK,  RD,  _,   _,   _,   _,   _ ],
+  [ RD,  BK,  BL,  BL2, BL,  BL,  BL,  BL2, BL,  BK,  RD,  _,   _,   _,   _,   _ ],
+  [ SK,  BK,  BL,  BL,  WH,  WH2, WH,  BL,  BL,  BK,  SK,  _,   _,   _,   _,   _ ],
+  [ SK2, BK,  BL2, BL,  WH,  WH2, WH,  BL,  BL2, BK,  SK2, _,   _,   _,   _,   _ ],
+  [ _,   _,   BK,  BL,  BL,  BL,  BL,  BL,  BK,  _,   _,   _,   _,   _,   _,   _ ],
+  [ _,   _,   BK,  BL,  BK,  _,   _,   BK,  BL,  BK,  _,   _,   _,   _,   _,   _ ],
+  [ _,   _,   BL,  BL2, BK,  _,   _,   BK,  BL2, BL,  _,   _,   _,   _,   _,   _ ],
+  [ _,   _,   BL,  BL,  BK,  _,   _,   BK,  BL,  BL,  _,   _,   _,   _,   _,   _ ],
+  [ _,   _,   BK,  BK,  _,   _,   _,   _,   BK,  BK,  _,   _,   _,   _,   _,   _ ],
+  [ _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _,   _ ],
+];
+
+const PIXEL = 3;
+const SPR_COLS = 16;
+const SPR_ROWS = 17;
+const SPR_W = SPR_COLS * PIXEL;
+const SPR_H = SPR_ROWS * PIXEL;
+
+// 근두운 — 구름 픽셀 (16×6)
+const YL  = '#f5d020'; // cloud yellow
+const YL2 = '#e8bc00'; // shadow
+const YL3 = '#fff0a0'; // highlight
+const CL = [
+  [ _,   YL3, YL,  YL,  YL,  YL3, YL,  YL,  YL,  YL3, YL,  YL,  YL,  YL3, _,   _ ],
+  [ YL3, YL,  YL,  YL2, YL,  YL,  YL,  YL2, YL,  YL,  YL,  YL2, YL,  YL,  YL3, _ ],
+  [ YL,  YL,  YL2, YL2, YL,  YL,  YL2, YL2, YL,  YL,  YL2, YL2, YL,  YL,  YL,  YL],
+  [ YL,  YL2, YL2, YL,  YL,  YL2, YL2, YL,  YL,  YL2, YL2, YL,  YL,  YL2, YL,  YL],
+  [ _,   YL,  YL,  YL2, YL,  YL,  YL,  YL2, YL,  YL,  YL,  YL2, YL,  YL,  YL,  _ ],
+  [ _,   _,   YL3, YL,  YL,  YL3, YL,  YL,  YL3, YL,  YL,  YL,  YL3, _,   _,   _ ],
+];
+const CL_COLS = 16;
+const CL_ROWS = 6;
+const CL_W = CL_COLS * PIXEL;
+const CL_H = CL_ROWS * PIXEL;
+
+// ── Trail ─────────────────────────────────────────────────────────────────
+const TRAIL_DURATION = 3800;
+const trail = [];
+
+const LANTERN_R = 200;
+const DARK_R    = 55;
+
+let frameIdx = 0;
+let lastFrameTs = 0;
+const ANIM_SPEED = 140;
+let bobOffset = 0; // 근두운 bob y
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  buildCells();
+}
+window.addEventListener('resize', resize);
+
+function drawFrame(grid, rows, cols, ox, oy) {
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const col = grid[r][c];
+      if (!col) continue;
+      ctx.fillStyle = col;
+      ctx.fillRect(ox + c * PIXEL, oy + r * PIXEL, PIXEL, PIXEL);
+    }
+  }
+}
+
+let lastTime = 0;
+function loop(ts) {
+  lastTime = ts;
+
+  smooth.x += (mouse.x - smooth.x) * 0.10;
+  smooth.y += (mouse.y - smooth.y) * 0.10;
+
+  if (isMoving && ts - lastFrameTs > ANIM_SPEED) {
+    frameIdx++;
+    lastFrameTs = ts;
+  }
+
+  // bob — 근두운 위아래 둥실
+  bobOffset = Math.sin(ts * 0.002) * 4;
+
+  if (mouse.active) {
+    trail.push({ x: smooth.x, y: smooth.y, ts });
+  }
+  const cutoff = ts - TRAIL_DURATION;
+  while (trail.length > 0 && trail[0].ts < cutoff) trail.shift();
+
+  // ── DRAW ──────────────────────────────────────────────────────────────
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#08090f';
+  ctx.fillRect(0, 0, W, H);
+
+  // 1. Text field
+  for (const cell of cells) {
+    const dx = cell.x - smooth.x;
+    const dy = cell.y - smooth.y;
+    const d = Math.sqrt(dx*dx + dy*dy);
+
+    let alpha;
+    if (d < LANTERN_R) {
+      const t = d / LANTERN_R;
+      alpha = (1 - t*t) * 0.88 + 0.04;
+    } else {
+      alpha = 0.03 + cell.brightness * 0.07;
+    }
+    if (d < DARK_R) alpha *= (d / DARK_R) * 0.2;
+
+    let r, g, b;
+    if (d < LANTERN_R) {
+      const t = d / LANTERN_R;
+      // warm sky-blue tint (인터스텔라보다 좀 더 우주느낌)
+      r = ~~(200 - t * 160);
+      g = ~~(210 - t * 150);
+      b = ~~(240 - t * 160);
+    } else {
+      r = 30; g = 35; b = 55;
+    }
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.font = `${cell.style}${cell.size}px monospace`;
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(cell.word, cell.x, cell.y);
+    ctx.restore();
+  }
+
+  // 2. Trail — 근두운 황금 자국
+  for (let i = 0; i < trail.length; i++) {
+    const pt = trail[i];
+    const age = ts - pt.ts;
+    const life = 1 - age / TRAIL_DURATION;
+    const ease = life * life * life;
+
+    // 구름 잔상 — 작은 노란 원들
+    ctx.save();
+    ctx.globalAlpha = ease * 0.5;
+    ctx.fillStyle = '#f5d020';
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y + 14, 3 * ease + 1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    if (i % 4 === 0) {
+      ctx.save();
+      ctx.globalAlpha = ease * 0.10;
+      const glow = ctx.createRadialGradient(pt.x, pt.y+10, 0, pt.x, pt.y+10, 30);
+      glow.addColorStop(0, '#f5d020');
+      glow.addColorStop(1, 'rgba(245,208,32,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y+10, 30, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // 3. Sprite — 근두운 먼저, 그 위에 손오공
+  if (mouse.active) {
+    const sx = smooth.x;
+    const sy = smooth.y + bobOffset;
+
+    // 근두운 그림자
+    ctx.save();
+    ctx.globalAlpha = 0.25;
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.ellipse(sx, sy + CL_H + 4, CL_W * 0.45, 5, 0, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+
+    // 근두운
+    const cloudOx = sx - CL_W / 2;
+    const cloudOy = sy - CL_H / 2;
+    drawFrame(CL, CL_ROWS, CL_COLS, cloudOx, cloudOy);
+
+    // 손오공 (구름 위에 올라탄 위치)
+    const gokuOx = sx - SPR_W / 2 + PIXEL; // 살짝 오른쪽으로 offset
+    const gokuOy = cloudOy - SPR_H + CL_H * 0.5; // 구름 위에 발 걸침
+
+    const grid = isMoving
+      ? (frameIdx % 2 === 0 ? GOKU_A : GOKU_B)
+      : GOKU_IDLE;
+    drawFrame(grid, SPR_ROWS, SPR_COLS, gokuOx, gokuOy);
+  }
+
+  requestAnimationFrame(loop);
+}
+
+resize();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
